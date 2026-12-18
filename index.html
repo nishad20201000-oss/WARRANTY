@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warranty</title>
+<!--
+  ============================================================
+  Warranty — Firebase version for Nishad
+  Product warranty reminder: product photo, bill photo,
+  date of purchase, warranty period, expiry date, reminders.
+
+  Data:    Firestore  users/{uid}/apps/warranty/products
+  Photos:  Storage    users/{uid}/warranty/...
+  Login:   Firebase Authentication (Email/Password: sign-in, sign-up, reset)
+  Own Firebase project (warranty-3c663).
+  Rename to index.html for GitHub Pages.
+  ============================================================
+-->
+<style>
+  :root{
+    --teal:#0f766e; --teal-dark:#115e59; --emerald:#10b981; --mint:#ecfdf5;
+    --ink:#134e4a; --text:#1f2937; --muted:#64748b; --line:#d7e8e4;
+    --amber:#d97706; --amber-bg:#fffbeb; --red:#dc2626; --red-bg:#fef2f2;
+    --green:#15803d; --green-bg:#f0fdf4; --card:#ffffff; --bg:#f4faf8;
+    --radius:16px; --shadow:0 6px 22px rgba(15,118,110,.10);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{background:linear-gradient(135deg,var(--teal-dark),var(--teal) 60%,var(--emerald));color:#fff;padding:18px 16px 20px;border-radius:0 0 24px 24px}
+  .head-row{max-width:980px;margin:0 auto;display:flex;align-items:center;gap:12px}
+  .shield{width:46px;height:46px;flex:0 0 auto;background:rgba(255,255,255,.16);border-radius:14px;display:flex;align-items:center;justify-content:center}
+  .shield svg{width:28px;height:28px}
+  header h1{margin:0;font-size:26px;letter-spacing:.3px}
+  header .sub{opacity:.9;font-size:13px;margin-top:2px}
+  .head-spacer{flex:1}
+  .userbox{text-align:right;font-size:12px}
+  .userbox .email{opacity:.92;word-break:break-all;max-width:180px}
+  main{max-width:980px;margin:0 auto;padding:16px 14px 90px}
+  .hidden{display:none!important}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 8px;text-align:center;cursor:pointer;box-shadow:var(--shadow)}
+  .stat .n{font-size:28px;font-weight:800;color:var(--teal-dark)}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.25}
+  .stat.soon .n{color:var(--amber)} .stat.expired .n{color:var(--red)} .stat.active .n{color:var(--green)}
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .toolbar input[type=search]{flex:1 1 220px}
+  input,select,textarea{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;background:#fff;color:var(--text)}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--emerald);border-color:var(--teal)}
+  label{display:block;font-size:13px;font-weight:700;color:var(--ink);margin:14px 0 6px}
+  label .ml{font-weight:400;color:var(--muted);font-size:12px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:12px;padding:13px 18px;font-size:16px;font-weight:700;cursor:pointer;min-height:50px;text-decoration:none}
+  .btn-primary{background:var(--teal);color:#fff}.btn-primary:active{background:var(--teal-dark)}
+  .btn-light{background:var(--mint);color:var(--teal-dark);border:1.5px solid var(--line)}
+  .btn-danger{background:var(--red-bg);color:var(--red);border:1.5px solid #fecaca}
+  .btn-ghost{background:rgba(255,255,255,.18);color:#fff;border:1.5px solid rgba(255,255,255,.45);padding:9px 14px;min-height:42px;font-size:14px}
+  .btn:disabled{opacity:.55;cursor:wait}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .chip{border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;min-height:44px}
+  .chip.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+  .prod{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;cursor:pointer}
+  .prod .photo{height:170px;background:var(--mint);display:flex;align-items:center;justify-content:center;color:var(--teal)}
+  .prod .photo img{width:100%;height:100%;object-fit:cover}
+  .prod .body{padding:14px}
+  .prod h3{margin:0 0 4px;font-size:18px}
+  .meta{font-size:13px;color:var(--muted);line-height:1.55}
+  .badge{display:inline-block;padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:800;margin-top:9px}
+  .badge.green{background:var(--green-bg);color:var(--green)}
+  .badge.amber{background:var(--amber-bg);color:var(--amber)}
+  .badge.red{background:var(--red-bg);color:var(--red)}
+  .empty{text-align:center;color:var(--muted);padding:44px 16px}
+  .fab{position:fixed;right:18px;bottom:20px;z-index:30;background:var(--teal);color:#fff;border:none;border-radius:999px;padding:16px 22px;font-size:17px;font-weight:800;box-shadow:0 10px 26px rgba(15,118,110,.35);cursor:pointer;min-height:58px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .photo-slot{border:1.5px dashed #99d5cc;border-radius:14px;padding:12px;background:#fbfffe}
+  .photo-slot .preview{height:150px;border-radius:10px;background:var(--mint);display:flex;align-items:center;justify-content:center;color:var(--muted);overflow:hidden;font-size:13px;text-align:center}
+  .photo-slot .preview img{width:100%;height:100%;object-fit:cover}
+  .photo-btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .photo-btns .btn{flex:1;padding:11px 8px;font-size:14px;min-height:48px}
+  .size-note{font-size:12px;color:var(--muted);margin-top:7px;min-height:15px}
+  .modal-bg{position:fixed;inset:0;background:rgba(6,40,37,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+  .modal{background:#fff;width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px 28px}
+  @media(min-width:700px){.modal-bg{align-items:center}.modal{border-radius:22px}}
+  .modal h2{margin:0 0 6px;color:var(--ink)}
+  .detail-photo{width:100%;max-height:340px;object-fit:contain;background:var(--mint);border-radius:14px;margin:10px 0}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:7px 12px;font-size:15px;margin:14px 0}
+  .kv b{color:var(--ink)}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .actions .btn{flex:1}
+  .msg{border-radius:12px;padding:12px 14px;margin:12px 0;font-size:14.5px;display:none}
+  .msg.err{display:block;background:var(--red-bg);color:var(--red);border:1px solid #fecaca}
+  .msg.ok{display:block;background:var(--green-bg);color:var(--green);border:1px solid #bbf7d0}
+  .auth-wrap{max-width:430px;margin:34px auto}
+  .small{font-size:13px;color:var(--muted);line-height:1.55}
+  .report-row{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+  .report-row .btn{flex:1 1 180px}
+  @media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}.row2{grid-template-columns:1fr}.kv{grid-template-columns:120px 1fr}}
+
+  .cam-bg{position:fixed;inset:0;background:#000;z-index:100;display:flex;flex-direction:column}
+  .cam-bg video{flex:1;min-height:0;width:100%;object-fit:cover;background:#000}
+  .cam-bar{display:flex;gap:12px;justify-content:center;padding:16px;background:#000}
+</style>
+</head>
+<body>
+<header>
+  <div class="head-row">
+    <div class="shield" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5 20 5.5v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6L12 2.5Z" fill="#fff" opacity=".95"/><path d="m8.6 12.1 2.3 2.3 4.5-4.8" stroke="#0f766e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <h1>Warranty</h1>
+      <div class="sub">Warranty Reminder</div>
+    </div>
+    <div class="head-spacer"></div>
+    <div class="userbox hidden" id="userbox">
+      <button class="btn btn-ghost" id="btn-signout" type="button">Sign Out</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="setup-screen" class="auth-wrap hidden">
+    <div class="card">
+      <h2>Setup needed</h2>
+      <p class="small">Firebase Config is missing in this file, or the internet/Firebase could not load. Check your internet connection and check the config.</p>
+    </div>
+  </section>
+
+  <section id="auth-screen" class="auth-wrap hidden">
+    <div class="card">
+      <h2 style="margin-top:0;color:var(--ink)">Login</h2>
+      <p class="small">Sign in with your Email and Password. First time? Enter them and tap Create Account.</p>
+      <div class="msg" id="auth-msg"></div>
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" autocomplete="username" placeholder="you@example.com">
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" autocomplete="current-password" placeholder="Password">
+      <div class="actions"><button class="btn btn-primary" id="btn-login" type="button">Login</button></div>
+      <div class="actions" style="margin-top:10px">
+        <button class="btn btn-light" id="btn-signup" type="button">Create Account</button>
+        <button class="btn btn-light" id="btn-reset" type="button">Forgot Password?</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="app-screen" class="hidden">
+    <div class="stats">
+      <div class="stat" data-filter="all"><div class="n" id="st-total">0</div><div class="l">Total Products</div></div>
+      <div class="stat active" data-filter="active"><div class="n" id="st-active">0</div><div class="l">In Warranty</div></div>
+      <div class="stat soon" data-filter="soon"><div class="n" id="st-soon">0</div><div class="l">Expiring Soon</div></div>
+      <div class="stat expired" data-filter="expired"><div class="n" id="st-expired">0</div><div class="l">Expired</div></div>
+    </div>
+
+    <div class="msg" id="app-msg"></div>
+
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Search name, brand, serial, shop…">
+      <button class="btn btn-primary" id="btn-add" type="button">+ Add Product</button>
+    </div>
+    <div class="chips" id="filter-chips">
+      <button class="chip on" data-filter="all" type="button">All</button>
+      <button class="chip" data-filter="active" type="button">In Warranty</button>
+      <button class="chip" data-filter="soon" type="button">Expiring Soon</button>
+      <button class="chip" data-filter="expired" type="button">Expired</button>
+    </div>
+
+    <div class="grid" id="product-grid"></div>
+    <div class="empty hidden" id="empty-box">
+      <p style="font-size:17px"><b>No products yet.</b></p>
+      <p>Tap <b>+ Add Product</b> to add your first product with its photo, purchase date and warranty expiry.</p>
+    </div>
+
+    <div class="report-row">
+      <button class="btn btn-light" id="btn-csv-all" type="button">⬇ Report (All) CSV</button>
+      <button class="btn btn-light" id="btn-csv-soon" type="button">⬇ Expiring / Expired CSV</button>
+      <button class="btn btn-light" id="btn-backup" type="button">⬇ Backup JSON</button>
+      <button class="btn btn-light" id="btn-restore" type="button">⬆ Restore Backup</button>
+      <input type="file" id="restore-file" accept="application/json,.json" class="hidden">
+    </div>
+  </section>
+</main>
+
+<button class="fab hidden" id="fab-add" type="button">+ Add Product</button>
+
+<div class="cam-bg hidden" id="cam-modal">
+  <video id="cam-video" autoplay playsinline muted></video>
+  <div class="cam-bar">
+    <button class="btn btn-light" id="cam-cancel" type="button">Cancel</button>
+    <button class="btn btn-primary" id="cam-snap" type="button">📷 Capture</button>
+  </div>
+</div>
+
+<div class="modal-bg hidden" id="form-modal">
+  <div class="modal">
+    <h2 id="form-title">Add Product</h2>
+    <div class="msg" id="form-msg"></div>
+
+    <label for="f-name">Product Name *</label>
+    <input id="f-name" type="text" placeholder="e.g. Washing Machine">
+    <div class="row2">
+      <div><label for="f-brand">Brand / Model</label><input id="f-brand" type="text" placeholder="Brand, model"></div>
+      <div><label for="f-serial">Serial Number</label><input id="f-serial" type="text" placeholder="Serial no."></div>
+    </div>
+    <div class="row2">
+      <div><label for="f-shop">Purchased From </label><input id="f-shop" type="text" placeholder="Shop name"></div>
+      <div><label for="f-price">Price <span class="ml">(optional)</span></label><input id="f-price" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></div>
+    </div>
+    <label for="f-category">Category <span class="ml">(optional)</span></label>
+    <input id="f-category" type="text" placeholder="e.g. Home, Tools, Electronics">
+
+    <div class="row2">
+      <div>
+        <label>Product Photo</label>
+        <div class="photo-slot">
+          <div class="preview" id="prev-product">No photo</div>
+          <div class="photo-btns">
+            <button class="btn btn-primary" type="button" data-photo-btn="product" data-source="cam">📷 Take Photo</button>
+            <button class="btn btn-light" type="button" data-photo-btn="product" data-source="gal">🖼 Gallery</button>
+            <button class="btn btn-danger hidden" type="button" id="remove-product">Remove</button>
+          </div>
+          <div class="size-note" id="size-product"></div>
+          <input id="f-product-cam" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take Product Photo with camera">
+          <input id="f-product-gal" type="file" accept="image/*" class="hidden" aria-label="Choose Product Photo from gallery">
+        </div>
+      </div>
+      <div>
+        <label>Bill / Invoice Photo</label>
+        <div class="photo-slot">
+          <div class="preview" id="prev-bill">No photo</div>
+          <div class="photo-btns">
+            <button class="btn btn-primary" type="button" data-photo-btn="bill" data-source="cam">📷 Take Photo</button>
+            <button class="btn btn-light" type="button" data-photo-btn="bill" data-source="gal">🖼 Gallery</button>
+            <button class="btn btn-danger hidden" type="button" id="remove-bill">Remove</button>
+          </div>
+          <div class="size-note" id="size-bill"></div>
+          <input id="f-bill-cam" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Take Bill Photo with camera">
+          <input id="f-bill-gal" type="file" accept="image/*" class="hidden" aria-label="Choose Bill Photo from gallery">
+        </div>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div><label for="f-purchase">Date of Purchase </label>
+      <input id="f-purchase" type="date"></div>
+      <div><label for="f-months">Warranty Period (months) </label>
+      <input id="f-months" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 12"></div>
+    </div>
+    <div class="row2">
+      <div><label for="f-expiry">Expiry Date </label>
+      <input id="f-expiry" type="date"></div>
+      <div><label for="f-reminder">Remind Before </label>
+      <select id="f-reminder">
+        <option value="7">7 days before</option>
+        <option value="15">15 days before</option>
+        <option value="30" selected>30 days before</option>
+        <option value="60">60 days before</option>
+      </select></div>
+    </div>
+
+    <label for="f-notes">Notes <span class="ml">(optional)</span></label>
+    <textarea id="f-notes" rows="3" placeholder="Any notes…"></textarea>
+
+    <div class="actions">
+      <button class="btn btn-light" id="btn-cancel" type="button">Cancel</button>
+      <button class="btn btn-primary" id="btn-save" type="button">Save Product</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg hidden" id="detail-modal">
+  <div class="modal">
+    <h2 id="d-name"></h2>
+    <div id="d-badge"></div>
+    <div id="d-photos"></div>
+    <div class="kv" id="d-kv"></div>
+    <div class="actions">
+      <button class="btn btn-light" id="btn-detail-close" type="button">Close</button>
+      <button class="btn btn-primary" id="btn-detail-edit" type="button">Edit</button>
+      <button class="btn btn-danger" id="btn-detail-delete" type="button">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+
+/* Warranty Firebase project */
+const firebaseConfig = {
+  apiKey: "AIzaSyCZ0IO7hiB6Te5rYD8RR-0bJzZQ5s6XOUc",
+  authDomain: "warranty-3c663.firebaseapp.com",
+  projectId: "warranty-3c663",
+  storageBucket: "warranty-3c663.firebasestorage.app",
+  messagingSenderId: "135817666184",
+  appId: "1:135817666184:web:477321974118107540493d"
+};
+
+var configReady = !/PASTE_YOUR/.test(JSON.stringify(firebaseConfig));
+var fbApp=null, auth=null, db=null, storage=null, currentUser=null;
+var products=[], unsub=null, editingId=null, detailId=null;
+var filter="all", searchText="";
+var formPhotos={product:null,bill:null};
+var formBlobs={product:null,bill:null};
+var formDirty={product:false,bill:false};
+var $=function(id){return document.getElementById(id)};
+
+function productsCol(){return collection(db,"users",currentUser.uid,"apps","warranty","products")}
+function productDoc(id){return doc(productsCol(),id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function num(v){var n=parseFloat(v);return isNaN(n)?0:n}
+function fmt(n){return (Math.round(num(n)*100)/100).toLocaleString("en-IN",{maximumFractionDigits:2})}
+function pad(x){return (x<10?"0":"")+x}
+function todayStr(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function fmtDate(s){if(!s)return"—";var p=s.split("-");return p.length===3?p[2]+"/"+p[1]+"/"+p[0]:s}
+function parseDate(s){if(!s)return null;var p=s.split("-");if(p.length!==3)return null;var d=new Date(+p[0],+p[1]-1,+p[2]);return isNaN(d)?null:d}
+function toStr(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function addMonths(dateStr,months){
+  var d=parseDate(dateStr); if(!d||!months)return "";
+  var day=d.getDate(); d.setMonth(d.getMonth()+months);
+  if(d.getDate()<day)d.setDate(0);
+  return toStr(d);
+}
+function monthsBetween(a,b){
+  var d1=parseDate(a),d2=parseDate(b); if(!d1||!d2)return "";
+  var m=(d2.getFullYear()-d1.getFullYear())*12+(d2.getMonth()-d1.getMonth());
+  if(d2.getDate()<d1.getDate())m--;
+  return m<0?"":m;
+}
+function daysLeft(p){
+  var e=parseDate(p.expiryDate); if(!e)return null;
+  var t=parseDate(todayStr());
+  return Math.round((e-t)/86400000);
+}
+function statusOf(p){
+  var d=daysLeft(p);
+  if(d===null)return{key:"active",cls:"green",text:"No expiry date"};
+  if(d<0)return{key:"expired",cls:"red",text:"Expired "+Math.abs(d)+(Math.abs(d)===1?" day":" days")+" ago"};
+  var lead=num(p.reminderDays)||30;
+  if(d<=lead)return{key:"soon",cls:"amber",text:(d===0?"Expires today!":"Expiring in "+d+(d===1?" day":" days"))};
+  return{key:"active",cls:"green",text:d+" days left"};
+}
+function friendlyError(e){
+  var code=(e&&e.code)||"";
+  if(code.indexOf("permission-denied")!==-1)return "Firebase permission denied — check Firestore/Storage rules (see Firebase Console).";
+  if(/auth\/(invalid-credential|wrong-password|user-not-found)/.test(code))return "Email or password is wrong.";
+  if(code==="auth/email-already-in-use")return "This email already has an account — tap Login.";
+  if(code==="auth/weak-password")return "Password needs at least 6 characters.";
+  if(code==="auth/operation-not-allowed"||code==="auth/admin-restricted-operation")return "This is turned off in Firebase Console → Authentication.";
+  if(code.indexOf("auth/invalid-email")!==-1)return "Please enter a correct email address.";
+  if(code.indexOf("auth/too-many-requests")!==-1)return "Too many tries — wait a little and try again.";
+  if(code.indexOf("unavailable")!==-1||code.indexOf("network")!==-1)return "No internet connection. Check connection and try again.";
+  return (e&&e.message)?e.message:"Something went wrong. Please try again.";
+}
+function showMsg(id,text,ok){
+  var el=$(id); el.textContent=text||"";
+  el.className="msg"+(text?(ok?" ok":" err"):"");
+}
+async function uploadPhoto(productId,slot,blob){
+  var path="users/"+currentUser.uid+"/warranty/products/"+productId+"/"+slot+"-"+Date.now()+".jpg";
+  var r=storageRef(storage,path);
+  await uploadBytes(r,blob,{contentType:"image/jpeg"});
+  return{url:await getDownloadURL(r),path:path};
+}
+async function deleteStoragePath(path){
+  if(!path)return;
+  try{await deleteObject(storageRef(storage,path))}catch(e){}
+}
+function dataUrlToBlob(u){
+  var parts=u.split(","),mime=(parts[0].match(/:(.*?);/)||[])[1]||"image/jpeg";
+  var bin=atob(parts[1]||""),arr=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  return new Blob([arr],{type:mime});
+}
+function fmtSize(b){return b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB"}
+
+function shrinkImage(file){
+  return new Promise(function(resolve,reject){
+    var img=new Image(),url=URL.createObjectURL(file);
+    img.onload=function(){
+      URL.revokeObjectURL(url);
+      var maxDim=1400,scale=Math.min(1,maxDim/Math.max(img.width,img.height));
+      var canvas=document.createElement("canvas");
+      function render(s){
+        canvas.width=Math.max(1,Math.round(img.width*s));
+        canvas.height=Math.max(1,Math.round(img.height*s));
+        canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+      }
+      var quality=0.85; render(scale);
+      (function attempt(){
+        canvas.toBlob(function(blob){
+          if(!blob){reject(new Error("Photo could not be processed."));return}
+          if(blob.size<=300*1024||quality<=0.35){
+            if(blob.size>340*1024&&scale>0.35){scale*=0.8;render(scale);attempt();return}
+            var reader=new FileReader();
+            reader.onload=function(){resolve({blob:blob,dataUrl:reader.result})};
+            reader.onerror=reject; reader.readAsDataURL(blob);
+          }else{quality-=0.12;attempt()}
+        },"image/jpeg",quality);
+      })();
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);reject(new Error("That photo could not be opened."))};
+    img.src=url;
+  });
+}
+
+function render(){
+  var total=products.length,active=0,soon30=0,expired=0;
+  products.forEach(function(p){
+    var d=daysLeft(p);
+    if(d!==null&&d<0)expired++;
+    else{active++; if(d!==null&&d<=30)soon30++}
+  });
+  $("st-total").textContent=total; $("st-active").textContent=active;
+  $("st-soon").textContent=soon30; $("st-expired").textContent=expired;
+
+  var list=products.slice().sort(function(a,b){
+    var ea=a.expiryDate||"9999-12-31",eb=b.expiryDate||"9999-12-31";
+    return ea<eb?-1:ea>eb?1:(a.name||"").localeCompare(b.name||"");
+  });
+  if(filter!=="all")list=list.filter(function(p){return statusOf(p).key===filter});
+  if(searchText){
+    var q=searchText.toLowerCase();
+    list=list.filter(function(p){
+      return [p.name,p.brandModel,p.serial,p.shop,p.category].join(" ").toLowerCase().indexOf(q)!==-1;
+    });
+  }
+  $("empty-box").classList.toggle("hidden",list.length>0);
+  $("product-grid").innerHTML=list.map(function(p){
+    var st=statusOf(p);
+    var photo=p.productPhotoUrl
+      ? '<img src="'+esc(p.productPhotoUrl)+'" alt="">'
+      : '<svg width="54" height="54" viewBox="0 0 24 24" fill="none"><path d="M12 2.5 20 5.5v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6L12 2.5Z" fill="#99d5cc"/></svg>';
+    return '<article class="prod" data-id="'+esc(p.id)+'">'
+      +'<div class="photo">'+photo+'</div><div class="body">'
+      +'<h3>'+esc(p.name)+'</h3>'
+      +'<div class="meta">'
+      +(p.brandModel?esc(p.brandModel)+'<br>':'')
+      +'Purchased: '+fmtDate(p.purchaseDate)+'<br>'
+      +'<b>Expiry: '+fmtDate(p.expiryDate)+'</b>'
+      +(p.shop?'<br>From: '+esc(p.shop):'')
+      +'</div><span class="badge '+st.cls+'">'+esc(st.text)+'</span>'
+      +'</div></article>';
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll(".prod"),function(el){
+    el.addEventListener("click",function(){openDetail(el.getAttribute("data-id"))});
+  });
+  document.querySelectorAll("#filter-chips .chip").forEach(function(c){
+    c.classList.toggle("on",c.getAttribute("data-filter")===filter);
+  });
+}
+function setFilter(f){filter=f;render()}
+
+function openDetail(id){
+  var p=products.find(function(x){return x.id===id}); if(!p)return;
+  detailId=id;
+  var st=statusOf(p);
+  $("d-name").textContent=p.name||"";
+  $("d-badge").innerHTML='<span class="badge '+st.cls+'">'+esc(st.text)+'</span>';
+  var photos="";
+  if(p.productPhotoUrl)photos+='<div class="small"><b>Product Photo</b></div><img class="detail-photo" src="'+esc(p.productPhotoUrl)+'" alt="Product photo">';
+  if(p.billPhotoUrl)photos+='<div class="small"><b>Bill / Invoice Photo</b></div><img class="detail-photo" src="'+esc(p.billPhotoUrl)+'" alt="Bill photo">';
+  $("d-photos").innerHTML=photos||'<p class="small">No photos.</p>';
+  var rows=[
+    ["Brand / Model",p.brandModel],["Serial Number",p.serial],["Category",p.category],
+    ["Purchased From",p.shop],["Price",p.price?fmt(p.price):""],
+    ["Date of Purchase",fmtDate(p.purchaseDate)],
+    ["Warranty Period",p.warrantyMonths?p.warrantyMonths+" months":""],
+    ["Expiry Date",fmtDate(p.expiryDate)],
+    ["Remind Before",(p.reminderDays||30)+" days"],["Notes",p.notes]
+  ];
+  $("d-kv").innerHTML=rows.filter(function(r){return r[1]}).map(function(r){
+    return "<b>"+esc(r[0])+"</b><span>"+esc(r[1])+"</span>";
+  }).join("");
+  $("detail-modal").classList.remove("hidden");
+}
+function closeDetail(){$("detail-modal").classList.add("hidden");detailId=null}
+
+function setPhotoPreview(slot){
+  var prev=$("prev-"+slot),rm=$("remove-"+slot);
+  if(formPhotos[slot]){prev.innerHTML='<img src="'+esc(formPhotos[slot])+'" alt="">';rm.classList.remove("hidden")}
+  else{prev.textContent="No photo";rm.classList.add("hidden")}
+}
+function resetFormPhotos(p){
+  formPhotos={product:p?p.productPhotoUrl||null:null,bill:p?p.billPhotoUrl||null:null};
+  formBlobs={product:null,bill:null}; formDirty={product:false,bill:false};
+  $("size-product").textContent=""; $("size-bill").textContent="";
+  ["f-product-cam","f-product-gal","f-bill-cam","f-bill-gal"].forEach(function(id){$(id).value=""});
+  setPhotoPreview("product"); setPhotoPreview("bill");
+}
+function openForm(p){
+  editingId=p?p.id:null;
+  $("form-title").textContent=p?"Edit Product":"Add Product";
+  showMsg("form-msg","");
+  $("f-name").value=p?p.name||"":"";
+  $("f-brand").value=p?p.brandModel||"":"";
+  $("f-serial").value=p?p.serial||"":"";
+  $("f-shop").value=p?p.shop||"":"";
+  $("f-price").value=p&&p.price?p.price:"";
+  $("f-category").value=p?p.category||"":"";
+  $("f-notes").value=p?p.notes||"":"";
+  $("f-purchase").value=p?p.purchaseDate||"":todayStr();
+  $("f-months").value=p&&p.warrantyMonths?p.warrantyMonths:"";
+  $("f-expiry").value=p?p.expiryDate||"":"";
+  $("f-reminder").value=String(p&&p.reminderDays?p.reminderDays:30);
+  resetFormPhotos(p);
+  $("form-modal").classList.remove("hidden");
+  $("f-name").focus();
+}
+function closeForm(){$("form-modal").classList.add("hidden");editingId=null}
+
+async function handlePhotoFile(slot,file){
+  if(!file)return;
+  try{
+    $("size-"+slot).textContent="Shrinking photo…";
+    var out=await shrinkImage(file);
+    formPhotos[slot]=out.dataUrl; formBlobs[slot]=out.blob; formDirty[slot]=true;
+    $("size-"+slot).textContent=fmtSize(file.size)+" → "+fmtSize(out.blob.size);
+    setPhotoPreview(slot);
+  }catch(e){showMsg("form-msg",friendlyError(e))}
+}
+
+async function saveProduct(){
+  var name=$("f-name").value.trim();
+  if(!name){showMsg("form-msg","Please enter the Product Name.");return}
+  var purchase=$("f-purchase").value, expiry=$("f-expiry").value;
+  var months=$("f-months").value===""?"":num($("f-months").value);
+  if(!expiry&&purchase&&months)expiry=addMonths(purchase,months);
+  if(!expiry){showMsg("form-msg","Please give Warranty Period (months) or Expiry Date.");return}
+  var btn=$("btn-save"); btn.disabled=true; btn.textContent="Saving…";
+  try{
+    var existing=editingId?products.find(function(x){return x.id===editingId}):null;
+    var data={
+      name:name,brandModel:$("f-brand").value.trim(),serial:$("f-serial").value.trim(),
+      shop:$("f-shop").value.trim(),price:$("f-price").value===""?null:num($("f-price").value),
+      category:$("f-category").value.trim(),notes:$("f-notes").value.trim(),
+      purchaseDate:purchase||"",warrantyMonths:months===""?null:months,expiryDate:expiry,
+      reminderDays:num($("f-reminder").value)||30,
+      productPhotoUrl:existing?existing.productPhotoUrl||"":"",
+      productPhotoPath:existing?existing.productPhotoPath||"":"",
+      billPhotoUrl:existing?existing.billPhotoUrl||"":"",
+      billPhotoPath:existing?existing.billPhotoPath||"":"",
+      updatedAt:serverTimestamp()
+    };
+    var id=editingId;
+    if(id){await updateDoc(productDoc(id),data)}
+    else{data.createdAt=serverTimestamp();var ref=await addDoc(productsCol(),data);id=ref.id}
+    var patch={};
+    for(var slot of ["product","bill"]){
+      if(!formDirty[slot])continue;
+      var urlKey=slot+"PhotoUrl",pathKey=slot+"PhotoPath";
+      var oldPath=existing?existing[pathKey]:"";
+      if(formBlobs[slot]){
+        var up=await uploadPhoto(id,slot,formBlobs[slot]);
+        patch[urlKey]=up.url; patch[pathKey]=up.path;
+        if(oldPath&&oldPath!==up.path)await deleteStoragePath(oldPath);
+      }else{
+        patch[urlKey]=""; patch[pathKey]="";
+        await deleteStoragePath(oldPath);
+      }
+    }
+    if(Object.keys(patch).length)await updateDoc(productDoc(id),patch);
+    closeForm(); closeDetail();
+    showMsg("app-msg","Saved ✓ "+name,true);
+    setTimeout(function(){showMsg("app-msg","")},3500);
+  }catch(e){showMsg("form-msg",friendlyError(e))}
+  finally{btn.disabled=false;btn.textContent="Save Product"}
+}
+
+async function deleteProduct(id){
+  var p=products.find(function(x){return x.id===id}); if(!p)return;
+  if(!confirm("Delete \""+(p.name||"this product")+"\"?"))return;
+  try{
+    await deleteDoc(productDoc(id));
+    await deleteStoragePath(p.productPhotoPath);
+    await deleteStoragePath(p.billPhotoPath);
+    closeDetail();
+    showMsg("app-msg","Deleted ✓",true);
+    setTimeout(function(){showMsg("app-msg","")},3000);
+  }catch(e){showMsg("app-msg",friendlyError(e))}
+}
+
+function download(name,content,type){
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([content],{type:type||"text/plain;charset=utf-8"}));
+  a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+}
+function csvCell(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'}
+function makeCsv(list){
+  var head=["Product Name","Brand/Model","Serial Number","Category","Purchased From","Price","Date of Purchase","Warranty Months","Expiry Date","Days Left","Status","Remind Before (days)","Notes"];
+  var lines=[head.map(csvCell).join(",")];
+  list.forEach(function(p){
+    var d=daysLeft(p),st=statusOf(p);
+    lines.push([p.name,p.brandModel,p.serial,p.category,p.shop,p.price||"",p.purchaseDate,p.warrantyMonths||"",p.expiryDate,d===null?"":d,st.key,p.reminderDays||30,p.notes].map(csvCell).join(","));
+  });
+  return "\ufeff"+lines.join("\r\n");
+}
+function sortedByExpiry(list){
+  return list.slice().sort(function(a,b){return (a.expiryDate||"9999")<(b.expiryDate||"9999")?-1:1});
+}
+async function restoreBackup(file){
+  try{
+    var parsed=JSON.parse(await file.text());
+    var items=Array.isArray(parsed)?parsed:(parsed.products||[]);
+    if(!Array.isArray(items)||!items.length)throw new Error("No products found in that backup file.");
+    if(!confirm("Restore will REPLACE all current Warranty products with "+items.length+" from backup."))return;
+    showMsg("app-msg","Restoring…",true);
+    for(var old of products){
+      await deleteDoc(productDoc(old.id));
+      await deleteStoragePath(old.productPhotoPath);
+      await deleteStoragePath(old.billPhotoPath);
+    }
+    for(var item of items){
+      var data={
+        name:item.name||"Product",brandModel:item.brandModel||"",serial:item.serial||"",
+        shop:item.shop||"",price:item.price==null?null:num(item.price),category:item.category||"",
+        notes:item.notes||"",purchaseDate:item.purchaseDate||"",
+        warrantyMonths:item.warrantyMonths==null?null:num(item.warrantyMonths),
+        expiryDate:item.expiryDate||"",reminderDays:num(item.reminderDays)||30,
+        productPhotoUrl:"",productPhotoPath:"",billPhotoUrl:"",billPhotoPath:"",
+        createdAt:serverTimestamp(),updatedAt:serverTimestamp()
+      };
+      var ref=await addDoc(productsCol(),data),patch={};
+      for(var slot of ["product","bill"]){
+        var url=item[slot+"PhotoUrl"]||"",path=item[slot+"PhotoPath"]||"";
+        if(url.indexOf("data:")===0){
+          var up=await uploadPhoto(ref.id,slot,dataUrlToBlob(url));
+          patch[slot+"PhotoUrl"]=up.url;patch[slot+"PhotoPath"]=up.path;
+        }else if(url){patch[slot+"PhotoUrl"]=url;patch[slot+"PhotoPath"]=path}
+      }
+      if(Object.keys(patch).length)await updateDoc(productDoc(ref.id),patch);
+    }
+    showMsg("app-msg","Backup restored ✓ "+items.length+" products",true);
+  }catch(e){showMsg("app-msg",friendlyError(e))}
+}
+
+function showScreen(which){
+  $("setup-screen").classList.toggle("hidden",which!=="setup");
+  $("auth-screen").classList.toggle("hidden",which!=="auth");
+  $("app-screen").classList.toggle("hidden",which!=="app");
+  $("fab-add").classList.toggle("hidden",which!=="app");
+  $("userbox").classList.toggle("hidden",which!=="app");
+}
+function startListening(){
+  if(unsub)unsub();
+  unsub=onSnapshot(productsCol(),function(snap){
+    products=snap.docs.map(function(d){var o=d.data();o.id=d.id;return o});
+    render();
+  },function(e){showMsg("app-msg",friendlyError(e))});
+}
+async function doLogin(){
+  var email=$("login-email").value.trim(),pw=$("login-password").value;
+  if(!email||!pw){showMsg("auth-msg","Enter Email and Password.");return}
+  var btn=$("btn-login");btn.disabled=true;btn.textContent="Logging in…";
+  try{await signInWithEmailAndPassword(auth,email,pw);showMsg("auth-msg","")}
+  catch(e){showMsg("auth-msg",friendlyError(e))}
+  finally{btn.disabled=false;btn.textContent="Login"}
+}
+
+async function doSignup(){
+  var email=$("login-email").value.trim(),pw=$("login-password").value;
+  if(!email||!pw){showMsg("auth-msg","Enter Email and Password.");return}
+  var btn=$("btn-signup");btn.disabled=true;
+  try{await createUserWithEmailAndPassword(auth,email,pw);showMsg("auth-msg","")}
+  catch(e){showMsg("auth-msg",friendlyError(e))}
+  finally{btn.disabled=false}
+}
+async function doReset(){
+  var email=$("login-email").value.trim();
+  if(!email){showMsg("auth-msg","Enter your Email first.");return}
+  try{await sendPasswordResetEmail(auth,email);showMsg("auth-msg","If this email has an account, a reset link has been sent. Check Spam too.",true)}
+  catch(e){showMsg("auth-msg",friendlyError(e))}
+}
+
+function wire(){
+  $("btn-signup").addEventListener("click",doSignup);
+  $("btn-reset").addEventListener("click",doReset);
+  $("cam-snap").addEventListener("click",snapCamera);
+  $("cam-cancel").addEventListener("click",stopCamera);
+  $("btn-login").addEventListener("click",doLogin);
+  $("login-password").addEventListener("keydown",function(e){if(e.key==="Enter")doLogin()});
+  $("btn-signout").addEventListener("click",function(){signOut(auth);$("login-password").value=""});
+  $("btn-add").addEventListener("click",function(){openForm(null)});
+  $("fab-add").addEventListener("click",function(){openForm(null)});
+  $("btn-cancel").addEventListener("click",closeForm);
+  $("btn-save").addEventListener("click",saveProduct);
+  $("search").addEventListener("input",function(){searchText=this.value.trim();render()});
+  document.querySelectorAll("#filter-chips .chip,.stat").forEach(function(el){
+    el.addEventListener("click",function(){setFilter(el.getAttribute("data-filter"))});
+  });
+  document.querySelectorAll("[data-photo-btn]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var slot=b.getAttribute("data-photo-btn"),src=b.getAttribute("data-source");
+      if(src==="cam")openCamera(slot);else $("f-"+slot+"-gal").click();
+    });
+  });
+  ["product","bill"].forEach(function(slot){
+    ["cam","gal"].forEach(function(src){
+      $("f-"+slot+"-"+src).addEventListener("change",function(){
+        handlePhotoFile(slot,this.files&&this.files[0]); this.value="";
+      });
+    });
+    $("remove-"+slot).addEventListener("click",function(){
+      formPhotos[slot]=null;formBlobs[slot]=null;formDirty[slot]=true;
+      $("size-"+slot).textContent="";setPhotoPreview(slot);
+    });
+  });
+  function syncExpiryFromMonths(){
+    var m=$("f-months").value,p=$("f-purchase").value;
+    if(m!==""&&p)$("f-expiry").value=addMonths(p,num(m));
+  }
+  $("f-months").addEventListener("input",syncExpiryFromMonths);
+  $("f-purchase").addEventListener("change",syncExpiryFromMonths);
+  $("f-expiry").addEventListener("change",function(){
+    var m=monthsBetween($("f-purchase").value,this.value);
+    if(m!=="")$("f-months").value=m;
+  });
+  $("btn-detail-close").addEventListener("click",closeDetail);
+  $("btn-detail-edit").addEventListener("click",function(){
+    var p=products.find(function(x){return x.id===detailId}); closeDetail(); if(p)openForm(p);
+  });
+  $("btn-detail-delete").addEventListener("click",function(){if(detailId)deleteProduct(detailId)});
+  $("form-modal").addEventListener("click",function(e){if(e.target===this)closeForm()});
+  $("detail-modal").addEventListener("click",function(e){if(e.target===this)closeDetail()});
+  $("btn-csv-all").addEventListener("click",function(){
+    download("warranty-report.csv",makeCsv(sortedByExpiry(products)),"text/csv;charset=utf-8");
+  });
+  $("btn-csv-soon").addEventListener("click",function(){
+    var list=sortedByExpiry(products.filter(function(p){var k=statusOf(p).key;return k==="soon"||k==="expired"}));
+    download("warranty-expiring-expired.csv",makeCsv(list),"text/csv;charset=utf-8");
+  });
+  $("btn-backup").addEventListener("click",function(){
+    download("warranty-backup.json",JSON.stringify({app:"warranty",exportedAt:new Date().toISOString(),products:products},null,2),"application/json");
+  });
+  $("btn-restore").addEventListener("click",function(){$("restore-file").click()});
+  $("restore-file").addEventListener("change",function(){
+    if(this.files&&this.files[0])restoreBackup(this.files[0]); this.value="";
+  });
+}
+
+var camStream=null,camSlot=null;
+function stopCamera(){
+  if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}
+  $("cam-video").srcObject=null; $("cam-modal").classList.add("hidden");
+}
+async function openCamera(slot){
+  camSlot=slot;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("f-"+slot+"-cam").click();return}
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1920}},audio:false});
+    $("cam-video").srcObject=camStream; $("cam-modal").classList.remove("hidden");
+    try{await $("cam-video").play()}catch(e){}
+  }catch(e){ stopCamera(); $("f-"+slot+"-cam").click(); }
+}
+function snapCamera(){
+  var v=$("cam-video"); if(!v.videoWidth)return;
+  var c=document.createElement("canvas"); c.width=v.videoWidth; c.height=v.videoHeight;
+  c.getContext("2d").drawImage(v,0,0);
+  var slot=camSlot;
+  c.toBlob(function(blob){
+    stopCamera();
+    if(blob)handlePhotoFile(slot,new File([blob],"photo.jpg",{type:"image/jpeg"}));
+  },"image/jpeg",0.92);
+}
+
+wire();
+if(!configReady){showScreen("setup")}
+else{
+  try{
+    fbApp=initializeApp(firebaseConfig);
+    auth=getAuth(fbApp); db=getFirestore(fbApp); storage=getStorage(fbApp);
+    onAuthStateChanged(auth,function(user){
+      currentUser=user;
+      if(user){
+        $("login-email").value="";$("login-password").value="";
+        showScreen("app"); startListening();
+      }else{
+        if(unsub){unsub();unsub=null}
+        products=[]; showScreen("auth");
+      }
+    });
+  }catch(e){showScreen("setup")}
+}
+</script>
+</body>
+</html>
